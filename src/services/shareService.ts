@@ -1,4 +1,5 @@
 import { BirthdayPerson, PhotoMemory, TimelineMilestone } from '../types/birthday';
+import { saveBirthdayToSupabase, fetchBirthdayFromSupabase, isSupabaseConfigured } from '../lib/supabase';
 
 export interface SharedBirthdayRecord {
   id: string;
@@ -27,7 +28,7 @@ export const ShareService = {
     return `${cleanName}-${randSuffix}`;
   },
 
-  // Save birthday to server API & localStorage backup
+  // Save birthday to Supabase, server API & localStorage backup
   async saveBirthday(
     person: BirthdayPerson,
     photos: PhotoMemory[],
@@ -57,14 +58,23 @@ export const ShareService = {
       createdAt: Date.now(),
     };
 
-    // 1. Save to LocalStorage backup
+    // 1. Primary: Save to Supabase (Database + Storage Bucket)
+    if (isSupabaseConfigured()) {
+      try {
+        await saveBirthdayToSupabase(record);
+      } catch (sbErr) {
+        console.warn('Supabase save failed:', sbErr);
+      }
+    }
+
+    // 2. Secondary: Save to LocalStorage backup
     try {
       localStorage.setItem(`shared_birthday_${id}`, JSON.stringify(record));
     } catch (e) {
       console.warn('LocalStorage full for backup, skipping localStorage cache', e);
     }
 
-    // 2. Save to Server API endpoint
+    // 3. Tertiary: Save to Server API endpoint
     try {
       const res = await fetch('/api/birthday', {
         method: 'POST',
@@ -75,7 +85,7 @@ export const ShareService = {
         throw new Error(`Server returned ${res.status}`);
       }
     } catch (apiErr) {
-      console.warn('API save failed, using local storage fallback', apiErr);
+      console.warn('API save fallback failed', apiErr);
     }
 
     return record;
@@ -83,7 +93,19 @@ export const ShareService = {
 
   // Load birthday by ID
   async loadBirthday(id: string): Promise<SharedBirthdayRecord | null> {
-    // 1. Try server API first
+    // 1. Try Supabase first
+    if (isSupabaseConfigured()) {
+      try {
+        const supabaseData = await fetchBirthdayFromSupabase(id);
+        if (supabaseData) {
+          return supabaseData;
+        }
+      } catch (sbErr) {
+        console.warn('Supabase fetch failed, falling back:', sbErr);
+      }
+    }
+
+    // 2. Try server API next
     try {
       const res = await fetch(`/api/birthday/${id}`);
       if (res.ok) {
@@ -94,7 +116,7 @@ export const ShareService = {
       console.warn('Failed to load from API, checking local fallback', e);
     }
 
-    // 2. Fallback to LocalStorage
+    // 3. Fallback to LocalStorage
     try {
       const localData = localStorage.getItem(`shared_birthday_${id}`);
       if (localData) {
@@ -107,7 +129,7 @@ export const ShareService = {
     return null;
   },
 
-  // Build shareable full URL
+  // Build shareable full URL (dynamically uses window.location.origin, e.g. Vercel/Netlify domain)
   getShareableUrl(id: string): string {
     const origin = window.location.origin;
     return `${origin}/birthday/${id}`;

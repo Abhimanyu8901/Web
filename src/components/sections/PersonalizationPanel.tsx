@@ -8,12 +8,14 @@ interface PersonalizationPanelProps {
   person: BirthdayPerson;
   onUpdate: (updated: Partial<BirthdayPerson>) => void;
   onCreateShareLink?: () => void;
+  isGeneratingLink?: boolean;
 }
 
 export const PersonalizationPanel: React.FC<PersonalizationPanelProps> = ({
   person,
   onUpdate,
   onCreateShareLink,
+  isGeneratingLink = false,
 }) => {
   const [name, setName] = useState(person.name);
   const [birthDate, setBirthDate] = useState(person.birthDate);
@@ -285,10 +287,12 @@ export const PersonalizationPanel: React.FC<PersonalizationPanelProps> = ({
               {onCreateShareLink && (
                 <button
                   type="button"
+                  disabled={isGeneratingLink}
                   onClick={onCreateShareLink}
-                  className="px-6 py-2.5 rounded-full bg-gradient-to-r from-birthday-rose via-birthday-primary to-birthday-darkrose text-white text-sm font-bold shadow-pink-glow hover:shadow-rose-glow hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-full bg-gradient-to-r from-birthday-rose via-birthday-primary to-birthday-darkrose text-white text-sm font-bold shadow-pink-glow hover:shadow-rose-glow hover:scale-105 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-75 disabled:cursor-not-allowed"
                 >
-                  <Sparkles className="w-4 h-4" /> Create Birthday Link 🔗
+                  <Sparkles className={`w-4 h-4 ${isGeneratingLink ? 'animate-spin' : ''}`} />
+                  {isGeneratingLink ? 'Saving Surprise...' : 'Create Birthday Link 🔗'}
                 </button>
               )}
             </div>

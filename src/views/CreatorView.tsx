@@ -114,6 +114,7 @@ export const CreatorView: React.FC = () => {
           person={person}
           onUpdate={updatePerson}
           onCreateShareLink={handleCreateShareLink}
+          isGeneratingLink={isGeneratingLink}
         />
 
         {/* 3. Photo Memories & Polaroid Wall (with real upload & delete controls) */}
